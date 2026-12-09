@@ -154,7 +154,7 @@ def create_task(project, subject, state="Backlog", task_type=None, priority="Med
     # but a stale hook cache silently leaves tasks unkeyed. Issue keys are the
     # task's identity, so guarantee one here rather than trust hook registration.
     if not doc.get("issue_key"):
-        from pulse.hooks.doc_events.task import assign_issue_key
+        from pulse.events.doc_events.task import assign_issue_key
         assign_issue_key(doc)
         if doc.get("issue_key"):
             frappe.db.set_value("Task", doc.name,

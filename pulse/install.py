@@ -150,7 +150,7 @@ def backfill_issue_keys():
     """Assign issue keys (e.g. OPS-9) to any existing task that lacks one."""
     if not frappe.db.has_column("Task", "issue_key"):
         return
-    from pulse.hooks.doc_events.task import ensure_project_key
+    from pulse.events.doc_events.task import ensure_project_key
 
     projects = frappe.get_all("Task", filters={"issue_key": ["is", "not set"]},
                               distinct=True, pluck="project")

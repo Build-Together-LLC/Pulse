@@ -12,7 +12,7 @@ Pulse is agile delivery on ERPNext's own Projects and Tasks: sprints, a Kanban b
 - Ship with `git ship`.
 - Gate: no gate found (no `.claude/gate`, no npm gate script).
 - Deploy: none named.
-- Install on a bench: `bench get-app https://github.com/mithtech-is/Pulse.git`, then `bench --site <site> install-app pulse`, `bench --site <site> migrate`, `bench start`.
+- Install on a bench: `bench get-app https://github.com/Build-Together-LLC/Pulse.git`, then `bench --site <site> install-app pulse`, `bench --site <site> migrate`, `bench start`.
 - Last notable work (git log, `main`):
   - `8c74ae0` merged README and maintainer links (2026-11-18).
   - `77889ec` Project filter fix in reports.

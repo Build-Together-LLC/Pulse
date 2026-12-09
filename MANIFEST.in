@@ -1,0 +1,2 @@
+include requirements.txt
+recursive-include pulse *.json *.txt *.html *.css *.js *.map *.png *.svg *.ico *.jpg *.jpeg *.woff *.woff2
