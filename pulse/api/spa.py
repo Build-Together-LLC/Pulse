@@ -100,7 +100,7 @@ def get_board(project=None, sprint=None):
     if sprint:
         filters["pulse_sprint"] = sprint
 
-    tasks = frappe.get_all(
+    tasks = frappe.get_list(
         "Task",
         filters=filters,
         fields=[
@@ -207,6 +207,9 @@ def update_task_state(task, state):
 @frappe.whitelist()
 def get_task(task):
     """Full task detail for the drawer: fields, assignees, checklist, comments."""
+    # Same row scope as the board (task_query_conditions only applies to lists).
+    if not frappe.get_list("Task", filters={"name": task}, limit_page_length=1):
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
     doc = frappe.get_doc("Task", task)
     checklist = frappe.get_all(
         "Pulse Checklist", filters={"task": task},
@@ -270,7 +273,7 @@ def search_tasks(q=None, project=None, exclude=None, limit=10):
     or_filters = None
     if q:
         or_filters = [["subject", "like", f"%{q}%"], ["issue_key", "like", f"%{q}%"]]
-    rows = frappe.get_all("Task", filters=filters, or_filters=or_filters,
+    rows = frappe.get_list("Task", filters=filters, or_filters=or_filters,
                           fields=["name", "issue_key", "subject"],
                           limit_page_length=int(limit), order_by="modified desc")
     return rows

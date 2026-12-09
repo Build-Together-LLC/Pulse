@@ -173,3 +173,27 @@ class TestPulseWorkflows(IntegrationTestCase):
             self.assertTrue(has_permission(dt, "read", user=email), dt)
             self.assertFalse(has_permission(dt, "write", user=email), dt)
             self.assertFalse(has_permission(dt, "create", user=email), dt)
+
+    # --- regression: SPA endpoints honour Pulse row scope (junior sees own/assigned only) ---
+    def test_junior_board_and_drawer_are_scoped(self):
+        from pulse.api import spa
+
+        email = "junior.regression@example.com"
+        if not frappe.db.exists("User", email):
+            frappe.get_doc({"doctype": "User", "email": email, "first_name": "Junior",
+                            "send_welcome_email": 0,
+                            "roles": [{"role": "Pulse Junior Developer"}, {"role": "Projects User"}]}).insert(ignore_permissions=True)
+        proj = frappe.get_doc("Project", self.project)
+        proj.append("users", {"user": email})
+        proj.save(ignore_permissions=True)
+        mine = spa.create_task(self.project, "PYTEST mine")["name"]
+        theirs = spa.create_task(self.project, "PYTEST theirs")["name"]
+        frappe.db.set_value("Task", mine, "_assign", json.dumps([email]))
+
+        frappe.set_user(email)
+        board = {t["name"] for c in spa.get_board(project=self.project)["columns"] for t in c["tasks"]}
+        self.assertIn(mine, board)
+        self.assertNotIn(theirs, board)
+        self.assertEqual(spa.get_task(mine)["name"], mine)
+        with self.assertRaises(frappe.PermissionError):
+            spa.get_task(theirs)

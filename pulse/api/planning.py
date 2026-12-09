@@ -24,7 +24,7 @@ def list_epics(project=None):
     filters = {"type": "Epic"}
     if project:
         filters["project"] = project
-    epics = frappe.get_all("Task", filters=filters,
+    epics = frappe.get_list("Task", filters=filters,
                            fields=["name", "issue_key", "subject", "status",
                                    "workflow_state", "project"],
                            order_by="creation desc", limit_page_length=0)
@@ -37,7 +37,7 @@ def list_epics(project=None):
 
 @frappe.whitelist()
 def epic_tasks(epic):
-    return frappe.get_all("Task", filters={"pulse_epic": epic}, fields=TASK_FIELDS,
+    return frappe.get_list("Task", filters={"pulse_epic": epic}, fields=TASK_FIELDS,
                           order_by="workflow_state asc, modified desc",
                           limit_page_length=0)
 
@@ -48,7 +48,7 @@ def epic_options(project=None):
     filters = {"type": "Epic"}
     if project:
         filters["project"] = project
-    return frappe.get_all("Task", filters=filters,
+    return frappe.get_list("Task", filters=filters,
                           fields=["name", "issue_key", "subject"],
                           order_by="creation desc", limit_page_length=0)
 
@@ -84,6 +84,6 @@ def release_tasks(release, project=None):
     filters = {"pulse_release": release}
     if project:
         filters["project"] = project
-    return frappe.get_all("Task", filters=filters, fields=TASK_FIELDS,
+    return frappe.get_list("Task", filters=filters, fields=TASK_FIELDS,
                           order_by="workflow_state asc, modified desc",
                           limit_page_length=0)
