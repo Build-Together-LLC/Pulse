@@ -108,3 +108,49 @@ class TestPulseWorkflows(IntegrationTestCase):
         from pulse.api import spa
         for dt in ("Pulse Objective", "Pulse Risk", "Pulse Meeting"):
             self.assertTrue(spa.get_form_meta(dt)["fields"])
+
+    # --- regression: audit log resolves issue keys to the Task it links ---
+    def test_audit_log_records_task_events(self):
+        from pulse.api import audit, spa
+        t = spa.create_task(project=self.project, subject="audited", state="To Do")
+        spa.add_comment(t["name"], "hello")
+        rows = frappe.get_all("Pulse Activity Log", filters={"reference_name": t["name"]},
+                              pluck="activity_type")
+        self.assertIn("Task Created", rows)
+        self.assertIn("Comment Added", rows)
+        feed = audit.get_audit_log(project=self.project)
+        self.assertIn(f"Task {t['issue_key']}", [e["reference"] for e in feed if e["kind"] == "activity"])
+        frappe.db.delete("Pulse Activity Log", {"project": self.project})
+
+    # --- regression: risk score = probability x impact, level from score ---
+    def test_risk_score_and_level(self):
+        r = frappe.get_doc({"doctype": "Pulse Risk", "risk_title": "PYTEST risk", "project": self.project,
+                            "probability": "3-Medium", "impact": "4-Major"}).insert()
+        self.assertEqual((r.risk_score, r.risk_level), (12, "High"))
+        r.probability, r.impact = "5-Very High", "5-Catastrophic"
+        r.save()
+        self.assertEqual((r.risk_score, r.risk_level), (25, "Critical"))
+        r.probability = "1-Very Low"
+        r.impact = "2-Minor"
+        r.save()
+        self.assertEqual((r.risk_score, r.risk_level), (2, "Low"))
+        r.delete()
+
+    # --- regression: a check-in moves the KR value, KR progress and objective progress ---
+    def test_okr_check_in_rolls_up(self):
+        o = frappe.get_doc({"doctype": "Pulse Objective", "objective_name": "PYTEST objective"}).insert()
+        kr1 = frappe.get_doc({"doctype": "Pulse Key Result", "kr_name": "a", "parent_objective": o.name,
+                              "target_value": 4, "current_value": 1, "weight": 3}).insert()
+        kr2 = frappe.get_doc({"doctype": "Pulse Key Result", "kr_name": "b", "parent_objective": o.name,
+                              "target_value": 10, "current_value": 20, "weight": 1}).insert()
+        self.assertEqual(kr2.progress, 100)  # capped
+        c = frappe.get_doc({"doctype": "Pulse OKR Check-in", "key_result": kr1.name,
+                            "check_in_date": frappe.utils.today(), "new_value": 3}).insert()
+        self.assertEqual(c.previous_value, 1)
+        self.assertEqual(frappe.db.get_value("Pulse Key Result", kr1.name, ["current_value", "progress"]), (3, 75))
+        self.assertEqual(frappe.db.get_value("Pulse Objective", o.name, "progress"), (75 * 3 + 100) / 4)
+        c.delete()
+        kr2.delete()
+        self.assertEqual(frappe.db.get_value("Pulse Objective", o.name, "progress"), 75)
+        kr1.delete()
+        o.delete()
