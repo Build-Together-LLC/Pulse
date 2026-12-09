@@ -10,7 +10,13 @@ from frappe.utils import now_datetime
 
 def log(activity_type, reference_doctype=None, reference_name=None,
         project=None, description=None):
-    """Record an audit entry. Safe to call from any write path."""
+    """Record an audit entry. Safe to call from any write path.
+
+    Callers may pass a Task's issue key (`CPR-13`); the Dynamic Link needs the
+    Task name, so resolve it here rather than at every call site.
+    """
+    if reference_doctype == "Task" and reference_name:
+        reference_name = frappe.db.get_value("Task", {"issue_key": reference_name}) or reference_name
     try:
         doc = frappe.get_doc({
             "doctype": "Pulse Activity Log",
@@ -44,7 +50,10 @@ def get_audit_log(limit=150, project=None, user=None):
                 "reference_name", "project", "description", "creation"],
         order_by="creation desc", limit=limit,
     ):
-        ref = " ".join(filter(None, [a.reference_doctype, a.reference_name])).strip()
+        ref = a.reference_name
+        if a.reference_doctype == "Task" and ref:
+            ref = frappe.db.get_value("Task", ref, "issue_key") or ref
+        ref = " ".join(filter(None, [a.reference_doctype, ref])).strip()
         entries.append({
             "kind": "activity", "user": a.user, "action": a.activity_type or "Activity",
             "reference": ref, "project": a.project, "detail": a.description,

@@ -30,7 +30,7 @@
    "fieldname": "activity_type",
    "fieldtype": "Select",
    "label": "Type",
-   "options": "Task Created\nTask Updated\nStatus Changed\nComment Added\nTime Logged\nAttachment Added\nPriority Changed\nAssignment Changed\nSprint Changed\nTask Completed\nProject Created\nSprint Started\nSprint Completed\nGoal Updated",
+   "options": "Task Created\nTask Updated\nStatus Changed\nComment Added\nTime Logged\nAttachment Added\nPriority Changed\nAssignment Changed\nSprint Changed\nTask Completed\nProject Created\nSprint Started\nSprint Completed\nGoal Updated\nDependency Added",
    "in_list_view": 1
   },
   {
@@ -71,7 +71,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-07-06 00:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pulse",
  "name": "Pulse Activity Log",

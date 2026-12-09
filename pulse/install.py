@@ -10,6 +10,7 @@ def after_install():
     create_workflow_states()
     create_workflow_action_masters()
     seed_role_ranks()
+    grant_viewer_read()
     create_pulse_launcher_workspace()
 
 
@@ -27,6 +28,7 @@ def after_migrate():
     create_workflow_states()
     create_workflow_action_masters()
     seed_role_ranks()
+    grant_viewer_read()
     backfill_issue_keys()
     create_pulse_launcher_workspace()
     # Legacy Desk dashboard-charts / number-cards / workspace builders were retired
@@ -46,6 +48,17 @@ def create_pulse_roles():
     for role in roles:
         if not frappe.db.exists("Role", role["role_name"]):
             frappe.get_doc({"doctype": "Role", **role}).insert(ignore_permissions=True)
+
+
+def grant_viewer_read():
+    """Pulse Viewer had no ERPNext permission on Task / Task Type, so every board
+    call returned 403. Grant read only; Task rows stay limited to the viewer's
+    projects by `task_query_conditions`."""
+    from frappe.permissions import add_permission
+
+    for dt in ("Task", "Task Type"):
+        if not frappe.db.exists("Custom DocPerm", {"parent": dt, "role": "Pulse Viewer", "permlevel": 0}):
+            add_permission(dt, "Pulse Viewer")
 
 
 def create_issue_types():
