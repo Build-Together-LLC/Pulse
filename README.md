@@ -206,8 +206,10 @@ pulse/
     │   ├── doctype/          # 40 Pulse doctypes
     │   ├── report/           # velocity, burndown, cumulative flow, …
     │   ├── demo/             # showcase seeder
-    │   └── www/pulse.html    # serves the SPA at /pulse
-    ├── hooks/                # doc-events, permissions, boot
+    ├── www/pulse.html        # serves the SPA at /pulse
+    ├── hooks.py              # Frappe app metadata and hook registrations
+    ├── events/               # doc-events, permissions, boot
+    ├── patches.txt           # Frappe migration registry
     └── install.py            # roles, issue types, workflow, launcher, backfills
 ```
 

@@ -86,7 +86,7 @@ def _top_pulse_role(user):
 
 
 def on_todo_assign(doc, method=None):
-    from pulse.hooks.doc_events.assignment import enforce_hierarchy
+    from pulse.events.doc_events.assignment import enforce_hierarchy
 
     enforce_hierarchy(doc, method)
 
@@ -102,6 +102,6 @@ def validate_task_assignees(doc, method=None):
     new_assign = frappe.parse_json(doc.get("_assign") or "[]")
     added = [u for u in new_assign if u not in old_assign]
     for user in added:
-        from pulse.hooks.doc_events.assignment import validate_assignment
+        from pulse.events.doc_events.assignment import validate_assignment
 
         validate_assignment(frappe.session.user, user)
