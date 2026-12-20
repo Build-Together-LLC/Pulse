@@ -68,6 +68,21 @@ def execute(filters=None):
             "entered_on": entered_on, "state": t.workflow_state, "outcome": outcome,
         })
 
+    # Unfinished tasks moved on when this sprint closed: no longer linked here, but
+    # they were part of its commitment, so they still show as spillover.
+    linked = {t.name for t in tasks}
+    for row in sprint.get("carried_over") or []:
+        if row.task in linked:
+            continue
+        spillover += 1
+        info = task_log.get(row.task, {})
+        detail.append({
+            "task": row.task, "subject": row.subject,
+            "type": frappe.db.get_value("Task", row.task, "type"),
+            "entered_on": info.get("first_date"), "state": row.board_state,
+            "outcome": _("Carried over to {0}").format(row.moved_to),
+        })
+
     complete_pct = round(100 * completed_tasks / planned, 1) if planned else 0
 
     summary = [

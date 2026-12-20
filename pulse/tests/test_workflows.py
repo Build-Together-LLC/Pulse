@@ -32,6 +32,8 @@ class TestPulseWorkflows(IntegrationTestCase):
                 pass
         for r in frappe.get_all("Pulse Recurring Task", filters={"project": self.project}, pluck="name"):
             frappe.delete_doc("Pulse Recurring Task", r, force=True, ignore_permissions=True)
+        for s in frappe.get_all("Pulse Sprint", filters={"project": self.project}, pluck="name"):
+            frappe.delete_doc("Pulse Sprint", s, force=True, ignore_permissions=True)
         if frappe.db.exists("Project", self.project):
             frappe.delete_doc("Project", self.project, force=True, ignore_permissions=True)
         frappe.db.commit()
@@ -58,6 +60,67 @@ class TestPulseWorkflows(IntegrationTestCase):
         self.assertTrue(spa.get_board(project=self.project))
         self.assertTrue(spa.add_comment(t["name"], "hi"))
         self.assertTrue(spa.add_checklist_item(t["name"], "item"))
+
+    # --- sprint carry-over of unfinished tasks ---
+    def _sprint(self, name, status, start, end):
+        return frappe.get_doc({
+            "doctype": "Pulse Sprint", "sprint_name": name, "project": self.project,
+            "status": status, "start_date": start, "end_date": end,
+        }).insert(ignore_permissions=True)
+
+    def _close(self, sprint):
+        sprint.reload()
+        sprint.status = "Completed"
+        sprint.save(ignore_permissions=True)
+        sprint.reload()
+        return sprint
+
+    def _sprint_tasks(self, sprint):
+        from pulse.api import spa
+        done = spa.create_task(project=self.project, subject="done", state="To Do",
+                               pulse_sprint=sprint.name)
+        doing = spa.create_task(project=self.project, subject="doing", state="In Progress",
+                                pulse_sprint=sprint.name)
+        dropped = spa.create_task(project=self.project, subject="dropped", state="To Do",
+                                  pulse_sprint=sprint.name)
+        spa.update_task_state(done["name"], "Done")
+        spa.update_task_state(dropped["name"], "Cancelled")
+        return done["name"], doing["name"], dropped["name"]
+
+    def _assert_carried(self, s1, s2, done, doing, dropped):
+        sprint_of = lambda t: frappe.db.get_value("Task", t, "pulse_sprint")
+        self.assertEqual(sprint_of(doing), s2.name)
+        self.assertEqual(sprint_of(done), s1.name)
+        self.assertEqual(sprint_of(dropped), s1.name)
+        self.assertEqual([r.task for r in s1.carried_over], [doing])
+        self.assertEqual(s1.carried_over[0].moved_to, s2.name)
+        # the closed sprint keeps its commitment; the next one gains the task
+        self.assertEqual((s1.planned_tasks, s1.completed_tasks, s1.carried_over_tasks, s1.velocity),
+                         (3, 1, 1, 1))
+        s2.reload()
+        self.assertEqual((s2.planned_tasks, s2.completed_tasks), (1, 0))
+
+    def test_closing_sprint_carries_unfinished_tasks_to_next_sprint(self):
+        s1 = self._sprint("S1", "Active", "2026-11-01", "2026-11-30")
+        s2 = self._sprint("S2", "Planned", "2026-12-01", "2026-12-31")
+        done, doing, dropped = self._sprint_tasks(s1)
+        s1 = self._close(s1)
+        self._assert_carried(s1, s2, done, doing, dropped)
+
+        from pulse.pulse.report.pulse_sprint_report.pulse_sprint_report import execute
+        rows = {r.get("task"): r for r in execute({"sprint": s1.name})[1] if r.get("task")}
+        self.assertTrue(rows[doing]["outcome"].startswith("Carried over"))
+
+    def test_new_sprint_pulls_unfinished_tasks_from_closed_sprint(self):
+        s1 = self._sprint("S1", "Active", "2026-11-01", "2026-11-30")
+        done, doing, dropped = self._sprint_tasks(s1)
+        s1 = self._close(s1)  # no next sprint yet: nothing moves
+        self.assertEqual(frappe.db.get_value("Task", doing, "pulse_sprint"), s1.name)
+        self.assertEqual(s1.carried_over, [])
+
+        s2 = self._sprint("S2", "Active", "2026-12-01", "2026-12-31")
+        s1.reload()
+        self._assert_carried(s1, s2, done, doing, dropped)
 
     # --- regression: subtask must promote parent to a group ---
     def test_subtask_promotes_parent_group(self):

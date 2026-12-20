@@ -21,7 +21,10 @@
   "planned_tasks",
   "completed_tasks",
   "column_break_2",
-  "velocity"
+  "velocity",
+  "carried_over_tasks",
+  "carry_over_section",
+  "carried_over"
  ],
  "fields": [
   {
@@ -118,11 +121,32 @@
    "fieldtype": "Int",
    "label": "Velocity (tasks)",
    "read_only": 1
+  },
+  {
+   "description": "Unfinished tasks moved to the next sprint when this sprint closed.",
+   "fieldname": "carried_over_tasks",
+   "fieldtype": "Int",
+   "label": "Carried Over Tasks",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.carried_over && doc.carried_over.length",
+   "fieldname": "carry_over_section",
+   "fieldtype": "Section Break",
+   "label": "Carried Over"
+  },
+  {
+   "fieldname": "carried_over",
+   "fieldtype": "Table",
+   "label": "Carried Over Tasks",
+   "options": "Pulse Sprint Carryover",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-02 00:00:00.000000",
+ "modified": "2026-12-20 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pulse",
  "name": "Pulse Sprint",
