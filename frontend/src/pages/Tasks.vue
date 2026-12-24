@@ -57,8 +57,8 @@
           <tr class="text-left text-[11px] uppercase tracking-wide text-faint">
             <th class="py-2 pr-3 font-medium w-20">Key</th>
             <th class="py-2 pr-3 font-medium">Subject</th>
-            <th class="py-2 pr-3 font-medium w-44">Project</th>
-            <th class="py-2 pr-3 font-medium w-48">Sprint</th>
+            <th class="py-2 pr-3 font-medium w-48">Project</th>
+            <th class="py-2 pr-3 font-medium w-56">Sprint</th>
             <th class="py-2 pr-3 font-medium w-28">State</th>
             <th class="py-2 pr-3 font-medium w-12">Prio</th>
             <th class="py-2 font-medium w-24">Due</th>
@@ -74,14 +74,15 @@
               </div>
             </td>
             <td class="py-1.5 pr-3">
-              <select :value="t.project || ''" @change="setProject(t, $event.target.value)" :disabled="saving[t.name]" class="ctl w-full">
+              <select :value="t.project || ''" @change="setProject(t, $event.target.value)" :disabled="saving[t.name]"
+                :title="projectLabel(t.project)" class="cell" :class="{ empty: !t.project }">
                 <option value="" disabled>Select project</option>
-                <option v-for="p in projects" :key="p.name" :value="p.name">{{ projectLabel(p.name) }}</option>
+                <option v-for="p in projects" :key="p.name" :value="p.name">{{ p.project_name || p.name }}</option>
               </select>
             </td>
             <td class="py-1.5 pr-3">
               <select :value="t.pulse_sprint || ''" @change="setSprint(t, $event.target.value)"
-                :disabled="saving[t.name] || !t.project" class="ctl w-full">
+                :disabled="saving[t.name] || !t.project" class="cell" :class="{ empty: !t.pulse_sprint }">
                 <option value="">{{ t.project ? 'No sprint' : 'Pick a project first' }}</option>
                 <option v-for="s in sprintOptions(t)" :key="s.name" :value="s.name">{{ sprintLabel(s) }}</option>
               </select>
@@ -238,3 +239,21 @@ async function load() {
 watch(() => createState.created, load)
 onMounted(load)
 </script>
+
+<style scoped>
+.ctl { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 12px; border-radius: 9px; padding: 7px 10px; outline: none; }
+.ctl:focus { border-color: var(--accent); }
+
+/* in-row picker: reads as text until hovered, same control once engaged */
+.cell {
+  width: 100%; background: transparent; border: 1px solid transparent; color: var(--text);
+  font-size: 12.5px; border-radius: 7px; padding: 4px 8px; outline: none; cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.cell:hover:not(:disabled) { border-color: var(--border); background: var(--surface); }
+.cell:focus { border-color: var(--accent); background: var(--surface); }
+.cell.empty { color: var(--faint); }
+.cell:disabled { cursor: default; opacity: 0.6; }
+
+select option { background: var(--surface); color: var(--text); }
+</style>
