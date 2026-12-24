@@ -130,6 +130,11 @@ doc_events = {
         "validate": "pulse.events.permissions.on_todo_assign",
         "after_insert": "pulse.api.notify.on_todo_after_insert",
     },
+    # Helpdesk integration: only fires on sites with the Helpdesk app installed
+    "HD Ticket": {
+        "after_insert": "pulse.events.doc_events.hd_ticket.after_insert",
+        "on_update": "pulse.events.doc_events.hd_ticket.on_update",
+    },
 }
 
 # ---------------------------------------------------------------------------
