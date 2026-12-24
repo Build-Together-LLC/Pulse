@@ -1,11 +1,30 @@
 import re
 
 import frappe
+from frappe import _
 from frappe.utils import now_datetime, today
 
 
 def before_insert(doc, method=None):
     assign_issue_key(doc)
+
+
+def validate_sprint_project(doc, method=None):
+    """A task's sprint must belong to the task's project.
+
+    Moving a task to another project drops its old sprint; setting a sprint that
+    belongs to a different project is refused.
+    """
+    if not doc.get("pulse_sprint"):
+        return
+    sprint_project = frappe.db.get_value("Pulse Sprint", doc.pulse_sprint, "project")
+    if not sprint_project or sprint_project == doc.project:
+        return
+    if not doc.is_new() and doc.has_value_changed("project") and not doc.has_value_changed("pulse_sprint"):
+        doc.pulse_sprint = None
+        return
+    frappe.throw(_("Sprint {0} belongs to project {1}, not to this task's project {2}.").format(
+        frappe.bold(doc.pulse_sprint), frappe.bold(sprint_project), frappe.bold(doc.project or "-")))
 
 
 def sync_status_from_board(doc, method=None):

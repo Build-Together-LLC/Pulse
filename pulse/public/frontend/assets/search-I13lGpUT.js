@@ -1,0 +1,2 @@
+import{k as r}from"./index-DJGV1uyY.js";const e={inheritAttrs:!1,render(){return r("svg",{xmlns:"http://www.w3.org/2000/svg",width:"24",height:"24",viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":"1.5","stroke-linecap":"round","stroke-linejoin":"round",...this.$attrs,innerHTML:'<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />'})}};export{e as S};
+//# sourceMappingURL=search-I13lGpUT.js.map
