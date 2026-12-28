@@ -116,6 +116,11 @@ class TestPulseWorkflows(IntegrationTestCase):
             self.assertEqual(spa.set_assignee(t, "")["assignees"], [])
         finally:
             frappe.flags.mute_emails = False
+            # don't leave test people behind: they'd show up in every assignee picker
+            for t_name in frappe.get_all("Task", filters={"project": self.project}, pluck="name"):
+                frappe.db.delete("ToDo", {"reference_type": "Task", "reference_name": t_name})
+            for email in people:
+                frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 
     # --- regression: issue keys never collide, even after deletions ---
     def test_issue_keys_unique_after_deletion(self):
