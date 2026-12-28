@@ -76,6 +76,47 @@ class TestPulseWorkflows(IntegrationTestCase):
         spa.delete_task(t["name"])
         self.assertFalse(frappe.db.exists("Task", t["name"]))
 
+    # --- Time tracked can be set by hand; the difference is logged ---
+    def test_set_task_time_logs_the_difference(self):
+        from pulse.api import spa
+        from pulse.api import time as timeapi
+        t = spa.create_task(project=self.project, subject="manual time", state="To Do")["name"]
+        timeapi.log_time(t, 1.5, note="synced")
+
+        self.assertEqual(timeapi.set_task_time(t, 4)["total_hours"], 4.0)
+        self.assertEqual(timeapi.set_task_time(t, 2.25)["total_hours"], 2.25)
+        self.assertEqual(timeapi.set_task_time(t, 2.25)["changed_by"], 0)  # no-op adds nothing
+
+        entries = timeapi.get_task_time_detail(t)
+        manual = sorted(float(e.hours) for e in entries if e.description == timeapi.MANUAL_ENTRY_NOTE)
+        self.assertEqual(manual, [-1.75, 2.5])
+        self.assertEqual(len(entries), 3)
+        with self.assertRaises(frappe.ValidationError):
+            timeapi.set_task_time(t, -1)
+        with self.assertRaises(frappe.ValidationError):
+            timeapi.set_task_time(t, "abc")
+
+    # --- the board's assignee picker sets a single assignee ---
+    def test_set_assignee_replaces_and_clears(self):
+        from pulse.api import spa
+        frappe.flags.mute_emails = True
+        people = []
+        for n in ("one", "two"):
+            email = f"assignee.{n}.regression@example.com"
+            if not frappe.db.exists("User", email):
+                frappe.get_doc({"doctype": "User", "email": email, "first_name": n.title(),
+                                "send_welcome_email": 0,
+                                "roles": [{"role": "Pulse Junior Developer"}]}).insert(ignore_permissions=True)
+            people.append(email)
+        try:
+            t = spa.create_task(project=self.project, subject="picker", state="To Do")["name"]
+            self.assertEqual(spa.set_assignee(t, people[0])["assignees"], [people[0]])
+            self.assertEqual(spa.set_assignee(t, people[1])["assignees"], [people[1]])
+            self.assertEqual(spa.set_assignee(t, people[1])["assignees"], [people[1]])  # same person: unchanged
+            self.assertEqual(spa.set_assignee(t, "")["assignees"], [])
+        finally:
+            frappe.flags.mute_emails = False
+
     # --- regression: issue keys never collide, even after deletions ---
     def test_issue_keys_unique_after_deletion(self):
         from pulse.api import spa

@@ -347,6 +347,30 @@ def unassign_task(task, user):
 
 
 @frappe.whitelist()
+def set_assignee(task, user=None):
+    """Make `user` the task's only assignee (the board's assignee picker).
+
+    No user means Unassigned. The new person is assigned before anyone is removed,
+    so if the hierarchy rule refuses them the task keeps its current assignees.
+    """
+    from frappe.desk.form.assign_to import add, remove
+    from pulse.api.audit import log
+
+    current = _assignees(frappe.db.get_value("Task", task, "_assign"))
+    if user and user not in current:
+        add({"assign_to": [user], "doctype": "Task", "name": task})
+    for other in current:
+        if other != user:
+            remove("Task", task, other)
+
+    key = frappe.db.get_value("Task", task, "issue_key") or task
+    log("Assignment Changed", "Task", key, frappe.db.get_value("Task", task, "project"),
+        f"Assigned {user}" if user else "Unassigned")
+    frappe.db.commit()
+    return {"assignees": _assignees(frappe.db.get_value("Task", task, "_assign"))}
+
+
+@frappe.whitelist()
 def add_comment(task, text):
     project = frappe.db.get_value("Task", task, "project")
     doc = frappe.get_doc({
