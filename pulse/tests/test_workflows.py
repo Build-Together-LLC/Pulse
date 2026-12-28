@@ -23,6 +23,10 @@ class TestPulseWorkflows(IntegrationTestCase):
         }))["name"]
 
     def tearDown(self):
+        # time logged by tests lands in the real weekly timesheets: take it out with the tasks
+        tasks = frappe.get_all("Task", filters={"project": self.project}, pluck="name")
+        if tasks:
+            frappe.db.delete("Pulse Timesheet Entry", {"task": ["in", tasks]})
         for t in frappe.get_all("Task", filters={"project": self.project}, pluck="name"):
             frappe.db.set_value("Task", t, "pulse_recurring", None)
             frappe.db.set_value("Task", t, "parent_task", None)
@@ -91,6 +95,15 @@ class TestPulseWorkflows(IntegrationTestCase):
         manual = sorted(float(e.hours) for e in entries if e.description == timeapi.MANUAL_ENTRY_NOTE)
         self.assertEqual(manual, [-1.75, 2.5])
         self.assertEqual(len(entries), 3)
+
+        # a row whose task was deleted must not block new time in that week
+        stale = entries[0].name
+        frappe.db.set_value("Pulse Timesheet Entry", stale, "task", "TASK-PYTEST-DELETED")
+        try:
+            self.assertEqual(timeapi.set_task_time(t, 5)["total_hours"], 5.0)
+        finally:
+            frappe.db.delete("Pulse Timesheet Entry", {"name": stale})
+
         with self.assertRaises(frappe.ValidationError):
             timeapi.set_task_time(t, -1)
         with self.assertRaises(frappe.ValidationError):

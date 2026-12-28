@@ -78,6 +78,10 @@ def _add_entry(task_name, hours, date, note, user):
     doc.append("entries", {"date": date, "task": task_name, "project": project,
                            "hours": hours, "description": note})
     doc.flags.ignore_permissions = True
+    # Saving re-checks every row of the user's week. A row whose task was since
+    # deleted would then block all new time for that week, so skip link checks:
+    # the task being logged was already resolved to an existing one above.
+    doc.flags.ignore_links = True
     doc.save(ignore_permissions=True)
 
 
