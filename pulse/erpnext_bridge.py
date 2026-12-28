@@ -39,6 +39,9 @@ CUSTOM_FIELDS = {
          "insert_after": "pulse_rank"},
         {"fieldname": "pulse_recurring", "label": "Recurring Template", "fieldtype": "Link",
          "options": "Pulse Recurring Task", "read_only": 1, "insert_after": "pulse_release"},
+        # hours entered by hand in the drawer; stored on the task, not in a timesheet
+        {"fieldname": "pulse_time_tracked", "label": "Time Tracked (h)", "fieldtype": "Float",
+         "precision": "2", "non_negative": 1, "insert_after": "pulse_recurring"},
     ],
     "Project": [
         {"fieldname": "pulse_project_key", "label": "Project Key", "fieldtype": "Data",

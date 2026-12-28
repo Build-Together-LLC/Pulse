@@ -80,34 +80,34 @@ class TestPulseWorkflows(IntegrationTestCase):
         spa.delete_task(t["name"])
         self.assertFalse(frappe.db.exists("Task", t["name"]))
 
-    # --- Time tracked can be set by hand; the difference is logged ---
-    def test_set_task_time_logs_the_difference(self):
+    # --- Time tracked is entered by hand and stored on the task, not in a timesheet ---
+    def test_set_task_time_stores_hours_on_task(self):
         from pulse.api import spa
         from pulse.api import time as timeapi
         t = spa.create_task(project=self.project, subject="manual time", state="To Do")["name"]
-        timeapi.log_time(t, 1.5, note="synced")
 
-        self.assertEqual(timeapi.set_task_time(t, 4)["total_hours"], 4.0)
-        self.assertEqual(timeapi.set_task_time(t, 2.25)["total_hours"], 2.25)
-        self.assertEqual(timeapi.set_task_time(t, 2.25)["changed_by"], 0)  # no-op adds nothing
-
-        entries = timeapi.get_task_time_detail(t)
-        manual = sorted(float(e.hours) for e in entries if e.description == timeapi.MANUAL_ENTRY_NOTE)
-        self.assertEqual(manual, [-1.75, 2.5])
-        self.assertEqual(len(entries), 3)
-
-        # a row whose task was deleted must not block new time in that week
-        stale = entries[0].name
-        frappe.db.set_value("Pulse Timesheet Entry", stale, "task", "TASK-PYTEST-DELETED")
-        try:
-            self.assertEqual(timeapi.set_task_time(t, 5)["total_hours"], 5.0)
-        finally:
-            frappe.db.delete("Pulse Timesheet Entry", {"name": stale})
-
+        self.assertEqual(timeapi.set_task_time(t, 4)["time_tracked"], 4.0)
+        self.assertEqual(timeapi.set_task_time(t, "2.255")["time_tracked"], 2.26)
+        self.assertEqual(frappe.db.get_value("Task", t, "pulse_time_tracked"), 2.26)
+        self.assertEqual(spa.get_task(t)["time_tracked"], 2.26)
+        self.assertEqual(timeapi.get_task_time_detail(t), [])  # no timesheet entry made
         with self.assertRaises(frappe.ValidationError):
             timeapi.set_task_time(t, -1)
         with self.assertRaises(frappe.ValidationError):
             timeapi.set_task_time(t, "abc")
+
+    # --- a deleted task's timesheet row must not block logging time that week ---
+    def test_log_time_ignores_rows_of_deleted_tasks(self):
+        from pulse.api import spa
+        from pulse.api import time as timeapi
+        t = spa.create_task(project=self.project, subject="synced time", state="To Do")["name"]
+        timeapi.log_time(t, 1.5, note="synced")
+        stale = timeapi.get_task_time_detail(t)[0].name
+        frappe.db.set_value("Pulse Timesheet Entry", stale, "task", "TASK-PYTEST-DELETED")
+        try:
+            self.assertEqual(timeapi.log_time(t, 2, note="synced")["total_hours"], 2.0)
+        finally:
+            frappe.db.delete("Pulse Timesheet Entry", {"name": stale})
 
     # --- the board's assignee picker sets a single assignee ---
     def test_set_assignee_replaces_and_clears(self):

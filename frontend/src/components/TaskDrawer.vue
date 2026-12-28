@@ -83,8 +83,12 @@
                 <span class="mono text-app">h</span>
               </span>
               <button v-else type="button" class="time-val mono" title="Click to enter the hours by hand" @click="startTimeEdit">
-                {{ timeTotal.toFixed(2) }} h <Pencil class="w-3 h-3" />
+                {{ timeTracked.toFixed(2) }} h <Pencil class="w-3 h-3" />
               </button>
+            </div>
+            <div class="text-[11px] text-faint leading-snug">Click the hours to enter them by hand.</div>
+            <div v-if="timeEntries.length" class="text-[11px] text-muted mt-2 mb-0.5">
+              Synced from <b>Super Productivity</b> · <span class="mono">{{ timeTotal.toFixed(2) }} h</span>
             </div>
             <div v-for="e in timeEntries" :key="e.name" class="flex items-center gap-2 py-0.5 text-xs">
               <span class="text-faint w-20">{{ e.date }}</span>
@@ -92,11 +96,7 @@
               <span class="text-faint w-20 truncate">{{ (e.user || '').split('@')[0] }}</span>
               <span class="text-muted truncate flex-1">{{ e.description || '' }}</span>
             </div>
-            <div v-if="!timeEntries.length" class="text-[11px] text-faint py-1">No time tracked yet.</div>
-            <div class="text-[11px] text-faint mt-1.5 leading-snug">
-              Click the hours to enter the total by hand; the change is logged as a manual entry.
-              Time from <b>Super Productivity</b> still syncs automatically.
-            </div>
+
           </div>
 
           <!-- Attachments -->
@@ -224,13 +224,14 @@ const releases = ref([])
 const doneSubs = computed(() => (task.value?.subtasks || []).filter((s) => s.status === 'Completed').length)
 const subPct = computed(() => task.value?.subtasks?.length ? Math.round((doneSubs.value / task.value.subtasks.length) * 100) : 0)
 const timeTotal = computed(() => timeEntries.value.reduce((s, e) => s + Number(e.hours || 0), 0))
+const timeTracked = computed(() => Number(task.value?.time_tracked || 0))
 
 const editingTime = ref(false)
 const savingTime = ref(false)
 const timeDraft = ref('')
 const timeInput = ref(null)
 async function startTimeEdit() {
-  timeDraft.value = timeTotal.value ? String(Number(timeTotal.value.toFixed(2))) : ''
+  timeDraft.value = timeTracked.value ? String(Number(timeTracked.value.toFixed(2))) : ''
   editingTime.value = true
   await nextTick()
   timeInput.value?.focus()
@@ -240,11 +241,11 @@ async function saveTime() {
   if (!editingTime.value || savingTime.value) return
   const hours = timeDraft.value === '' ? 0 : Number(timeDraft.value)
   if (!Number.isFinite(hours) || hours < 0) { toast.error('Enter the hours as a number, for example 1.5'); return }
-  if (Math.abs(hours - timeTotal.value) < 0.005) { editingTime.value = false; return }
+  if (Math.abs(hours - timeTracked.value) < 0.005) { editingTime.value = false; return }
   savingTime.value = true
   try {
-    await call('pulse.api.time.set_task_time', { task: props.taskId, hours })
-    await loadTime(props.taskId)
+    const r = await call('pulse.api.time.set_task_time', { task: props.taskId, hours })
+    task.value.time_tracked = r.time_tracked
     toast.success(`Time set to ${hours.toFixed(2)} h`)
     emit('changed')
     editingTime.value = false

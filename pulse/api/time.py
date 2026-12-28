@@ -35,35 +35,27 @@ def log_time(task, hours, date=None, note=None, user=None):
             "logged": hours, "total_hours": get_task_time(name)}
 
 
-MANUAL_ENTRY_NOTE = "Manual entry"
-
-
 @frappe.whitelist()
 def set_task_time(task, hours):
-    """Set a task's total tracked hours by hand (the drawer's Time tracked field).
+    """Set a task's tracked hours by hand (the drawer's Time tracked field).
 
-    Entries are never rewritten: the difference from the current total is recorded
-    as one entry for the current user today (negative when lowering the total), so
-    the log stays auditable and Super Productivity's additive sync keeps working.
+    The value is stored on the Task itself (Time Tracked (h)); no timesheet entry
+    is made. Hours synced from Super Productivity stay in the timesheets.
     """
     name = _resolve(task)
     if not frappe.has_permission("Task", "write", name):
         frappe.throw(_("You are not allowed to change time on this task."), frappe.PermissionError)
     try:
-        hours = float(hours)
+        hours = round(float(hours), 2)
     except (TypeError, ValueError):
         frappe.throw(_("Enter the hours as a number, for example 1.5."))
     if hours < 0:
         frappe.throw(_("Hours can't be negative."))
     if hours > 10000:
         frappe.throw(_("That is more hours than a task can plausibly take."))
-
-    current = get_task_time(name)
-    delta = round(hours - current, 2)
-    if delta:
-        _add_entry(name, delta, today(), MANUAL_ENTRY_NOTE, frappe.session.user)
-        frappe.db.commit()
-    return {"task": name, "total_hours": get_task_time(name), "changed_by": delta}
+    frappe.db.set_value("Task", name, "pulse_time_tracked", hours)
+    frappe.db.commit()
+    return {"task": name, "time_tracked": hours}
 
 
 def _add_entry(task_name, hours, date, note, user):
