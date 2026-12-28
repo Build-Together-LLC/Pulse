@@ -124,6 +124,7 @@ doc_events = {
         "validate": [
             "pulse.events.permissions.validate_task_assignees",
             "pulse.events.doc_events.task.sync_status_from_board",
+            "pulse.events.doc_events.task.validate_sprint_project",
         ],
     },
     "ToDo": {

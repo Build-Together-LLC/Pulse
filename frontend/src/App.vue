@@ -84,6 +84,7 @@ import SquareCheckBig from '~icons/lucide/square-check-big'
 import ListChecks from '~icons/lucide/list-checks'
 import SquareKanban from '~icons/lucide/square-kanban'
 import List from '~icons/lucide/list'
+import ListTodo from '~icons/lucide/list-todo'
 import CalendarDays from '~icons/lucide/calendar-days'
 import Repeat from '~icons/lucide/repeat'
 import Folder from '~icons/lucide/folder'
@@ -114,6 +115,7 @@ const nav = [
     { to: '/todo', label: 'To Do', icon: ListChecks },
     { to: '/my-work', label: 'My Work', icon: SquareCheckBig },
     { to: '/board', label: 'Board', icon: SquareKanban },
+    { to: '/tasks', label: 'Tasks', icon: ListTodo },
     { to: '/backlog', label: 'Backlog', icon: List },
     { to: '/sprints', label: 'Sprints', icon: CalendarDays },
     { to: '/recurring', label: 'Recurring', icon: Repeat },

@@ -9,6 +9,7 @@ const routes = [
   { path: '/todo', name: 'ToDo', component: () => import('@/pages/ToDo.vue') },
   { path: '/my-work', name: 'MyWork', component: () => import('@/pages/MyWork.vue') },
   { path: '/board', name: 'Board', component: () => import('@/pages/Board.vue') },
+  { path: '/tasks', name: 'Tasks', component: () => import('@/pages/Tasks.vue') },
   { path: '/backlog', name: 'Backlog', component: () => import('@/pages/Backlog.vue') },
   { path: '/sprints', name: 'Sprints', component: () => import('@/pages/Sprints.vue') },
   { path: '/recurring', name: 'Recurring', component: () => import('@/pages/Recurring.vue') },

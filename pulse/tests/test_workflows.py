@@ -59,6 +59,48 @@ class TestPulseWorkflows(IntegrationTestCase):
         self.assertTrue(spa.add_comment(t["name"], "hi"))
         self.assertTrue(spa.add_checklist_item(t["name"], "item"))
 
+    # --- a task's sprint must belong to its project ---
+    def test_task_sprint_must_match_project(self):
+        from pulse.api import spa
+        other = spa.save_entity(json.dumps({
+            "doctype": "Project", "project_name": "PYTEST Other Project", "status": "Open",
+        }))["name"]
+        try:
+            sprint = frappe.get_doc({
+                "doctype": "Pulse Sprint", "sprint_name": "PYTEST S1", "project": self.project,
+                "status": "Planned",
+            }).insert(ignore_permissions=True)
+            other_sprint = frappe.get_doc({
+                "doctype": "Pulse Sprint", "sprint_name": "PYTEST S2", "project": other,
+                "status": "Planned",
+            }).insert(ignore_permissions=True)
+            t = spa.create_task(project=self.project, subject="sprinted", state="To Do")
+
+            spa.update_task(t["name"], pulse_sprint=sprint.name)
+            self.assertEqual(frappe.db.get_value("Task", t["name"], "pulse_sprint"), sprint.name)
+
+            # a sprint from another project is refused
+            with self.assertRaises(frappe.ValidationError):
+                spa.update_task(t["name"], pulse_sprint=other_sprint.name)
+
+            # moving the task to another project drops its old sprint
+            spa.update_task(t["name"], project=other)
+            v = frappe.db.get_value("Task", t["name"], ["project", "pulse_sprint"], as_dict=True)
+            self.assertEqual((v.project, v.pulse_sprint), (other, None))
+
+            # and it can then join that project's sprint, or leave it again
+            spa.update_task(t["name"], pulse_sprint=other_sprint.name)
+            self.assertEqual(frappe.db.get_value("Task", t["name"], "pulse_sprint"), other_sprint.name)
+            spa.update_task(t["name"], pulse_sprint="")
+            self.assertFalse(frappe.db.get_value("Task", t["name"], "pulse_sprint"))
+        finally:
+            for name in frappe.get_all("Task", filters={"project": other}, pluck="name"):
+                frappe.delete_doc("Task", name, force=True, ignore_permissions=True)
+            for name in frappe.get_all("Pulse Sprint", filters={"project": ["in", [self.project, other]]},
+                                       pluck="name"):
+                frappe.delete_doc("Pulse Sprint", name, force=True, ignore_permissions=True)
+            frappe.delete_doc("Project", other, force=True, ignore_permissions=True)
+
     # --- regression: subtask must promote parent to a group ---
     def test_subtask_promotes_parent_group(self):
         from pulse.api import spa

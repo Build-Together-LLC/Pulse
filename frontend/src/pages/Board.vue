@@ -76,6 +76,9 @@
             <div class="text-[13px] leading-snug text-app">{{ t.subject }}</div>
             <div class="flex items-center gap-2.5 mt-2.5">
               <PriorityDot :value="t.priority" />
+              <span v-if="t.project" class="proj" :title="t.project">
+                <Folder class="w-3 h-3 shrink-0" /><span class="truncate">{{ projectName(t.project) }}</span>
+              </span>
               <div class="ml-auto flex -space-x-1.5">
                 <Avatar v-for="a in t.assignees" :key="a" :name="a" :size="20" />
               </div>
@@ -100,6 +103,9 @@
           <span class="mono text-[11px] text-faint w-16 shrink-0">{{ t.issue_key }}</span>
           <TypeTag :value="t.task_type" />
           <span class="flex-1 truncate text-[13px]">{{ t.subject }}</span>
+          <span v-if="t.project" class="proj w-36" :title="t.project">
+            <Folder class="w-3 h-3 shrink-0" /><span class="truncate">{{ projectName(t.project) }}</span>
+          </span>
           <PriorityDot :value="t.priority" />
           <div class="flex -space-x-1.5 w-16 justify-end">
             <Avatar v-for="a in t.assignees" :key="a" :name="a" :size="20" />
@@ -129,12 +135,14 @@ import List from '~icons/lucide/list'
 import Search from '~icons/lucide/search'
 import Plus from '~icons/lucide/plus'
 import X from '~icons/lucide/x'
+import Folder from '~icons/lucide/folder'
 
 const route = useRoute()
 const loading = ref(true)
 const view = ref('board')
 const board = ref({ columns: [], total: 0 })
 const projects = ref([])
+const projectName = (name) => projects.value.find((p) => p.name === name)?.project_name || name
 const issueTypes = ref([])
 const project = ref(route.query.project || null)
 const dragTask = ref(null)
@@ -264,6 +272,7 @@ onUnmounted(() => { try { socket && socket.disconnect() } catch (e) {} clearTime
 <style scoped>
 .ctl { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 12px; border-radius: 9px; padding: 7px 10px; outline: none; }
 .ctl:focus { border-color: var(--accent); }
+.proj { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 140px; font-size: 11px; color: var(--muted); }
 .seg, .seg-on { padding: 6px 10px; display: grid; place-items: center; }
 .seg { color: var(--muted); background: var(--surface); }
 .seg-on { color: #fff; background: var(--accent); }
