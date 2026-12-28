@@ -76,17 +76,27 @@
           <div class="mt-5">
             <div class="text-xs text-muted mb-1.5 flex items-center justify-between">
               <span>Time tracked</span>
-              <span class="mono text-app">{{ timeTotal.toFixed(2) }} h</span>
+              <span v-if="editingTime" class="inline-flex items-center gap-1">
+                <input ref="timeInput" v-model="timeDraft" type="number" min="0" step="0.25" inputmode="decimal"
+                  class="time-in mono" :disabled="savingTime"
+                  @keydown.enter.prevent="saveTime" @keydown.esc.prevent="editingTime = false" @blur="saveTime" />
+                <span class="mono text-app">h</span>
+              </span>
+              <button v-else type="button" class="time-val mono" title="Click to enter the hours by hand" @click="startTimeEdit">
+                {{ timeTracked.toFixed(2) }} h <Pencil class="w-3 h-3" />
+              </button>
+            </div>
+            <div class="text-[11px] text-faint leading-snug">Click the hours to enter them by hand.</div>
+            <div v-if="timeEntries.length" class="text-[11px] text-muted mt-2 mb-0.5">
+              Synced from <b>Super Productivity</b> · <span class="mono">{{ timeTotal.toFixed(2) }} h</span>
             </div>
             <div v-for="e in timeEntries" :key="e.name" class="flex items-center gap-2 py-0.5 text-xs">
               <span class="text-faint w-20">{{ e.date }}</span>
-              <span class="mono">{{ Number(e.hours).toFixed(2) }} h</span>
+              <span class="mono" :class="{ 'text-muted': Number(e.hours) < 0 }">{{ Number(e.hours).toFixed(2) }} h</span>
+              <span class="text-faint w-20 truncate">{{ (e.user || '').split('@')[0] }}</span>
               <span class="text-muted truncate flex-1">{{ e.description || '' }}</span>
             </div>
-            <div v-if="!timeEntries.length" class="text-[11px] text-faint py-1">No time tracked yet.</div>
-            <div class="text-[11px] text-faint mt-1.5 leading-snug">
-              Hours are measured in <b>Super Productivity</b> and synced automatically — they can't be typed in by hand.
-            </div>
+
           </div>
 
           <!-- Attachments -->
@@ -186,11 +196,12 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { call } from 'frappe-ui'
 import { toast } from '@/ui/toast'
 import StatusPill from '@/ui/StatusPill.vue'
 import X from '~icons/lucide/x'
+import Pencil from '~icons/lucide/pencil'
 import Paperclip from '~icons/lucide/paperclip'
 
 const props = defineProps({ taskId: { type: String, default: null } })
@@ -213,6 +224,37 @@ const releases = ref([])
 const doneSubs = computed(() => (task.value?.subtasks || []).filter((s) => s.status === 'Completed').length)
 const subPct = computed(() => task.value?.subtasks?.length ? Math.round((doneSubs.value / task.value.subtasks.length) * 100) : 0)
 const timeTotal = computed(() => timeEntries.value.reduce((s, e) => s + Number(e.hours || 0), 0))
+const timeTracked = computed(() => Number(task.value?.time_tracked || 0))
+
+const editingTime = ref(false)
+const savingTime = ref(false)
+const timeDraft = ref('')
+const timeInput = ref(null)
+async function startTimeEdit() {
+  timeDraft.value = timeTracked.value ? String(Number(timeTracked.value.toFixed(2))) : ''
+  editingTime.value = true
+  await nextTick()
+  timeInput.value?.focus()
+  timeInput.value?.select()
+}
+async function saveTime() {
+  if (!editingTime.value || savingTime.value) return
+  const hours = timeDraft.value === '' ? 0 : Number(timeDraft.value)
+  if (!Number.isFinite(hours) || hours < 0) { toast.error('Enter the hours as a number, for example 1.5'); return }
+  if (Math.abs(hours - timeTracked.value) < 0.005) { editingTime.value = false; return }
+  savingTime.value = true
+  try {
+    const r = await call('pulse.api.time.set_task_time', { task: props.taskId, hours })
+    task.value.time_tracked = r.time_tracked
+    toast.success(`Time set to ${hours.toFixed(2)} h`)
+    emit('changed')
+    editingTime.value = false
+  } catch (e) {
+    toast.error(String(e?.messages?.[0] || 'Could not save the time').replace(/<[^>]+>/g, ''))
+  } finally {
+    savingTime.value = false
+  }
+}
 
 async function loadTime(id) {
   timeEntries.value = await call('pulse.api.time.get_task_time_detail', { task: id }).catch(() => [])
@@ -255,6 +297,7 @@ function fmtSize(b) {
 
 watch(() => props.taskId, async (id) => {
   task.value = null
+  editingTime.value = false
   if (!id) return
   const [t, users, types] = await Promise.all([
     call('pulse.api.spa.get_task', { task: id }),
@@ -347,4 +390,9 @@ async function removeDep(dep) {
 .btn:hover { filter: brightness(1.06); }
 .slide-enter-active, .slide-leave-active { transition: opacity 0.15s; }
 .slide-enter-from, .slide-leave-to { opacity: 0; }
+.time-val { display: inline-flex; align-items: center; gap: 5px; color: var(--text); border-radius: 6px; padding: 2px 6px; margin-right: -6px; }
+.time-val :deep(svg) { color: var(--faint); }
+.time-val:hover { background: var(--surface-2); }
+.time-val:hover :deep(svg) { color: var(--accent); }
+.time-in { width: 84px; text-align: right; font-size: 12px; background: var(--surface-2); border: 1px solid var(--accent); color: var(--text); border-radius: 6px; padding: 3px 6px; outline: none; }
 </style>

@@ -76,9 +76,11 @@
             <div class="text-[13px] leading-snug text-app">{{ t.subject }}</div>
             <div class="flex items-center gap-2.5 mt-2.5">
               <PriorityDot :value="t.priority" />
-              <div class="ml-auto flex -space-x-1.5">
-                <Avatar v-for="a in t.assignees" :key="a" :name="a" :size="20" />
-              </div>
+              <span v-if="t.project" class="proj" :title="t.project">
+                <Folder class="w-3 h-3 shrink-0" /><span class="truncate">{{ projectName(t.project) }}</span>
+              </span>
+              <AssigneePicker class="ml-auto" :task-id="t.name" :assignees="t.assignees || []"
+                :users="people" :size="22" @update="t.assignees = $event" />
             </div>
           </div>
           <button v-if="!col.tasks.length && adding !== col.name" @click="startAdd(col.name)"
@@ -100,9 +102,13 @@
           <span class="mono text-[11px] text-faint w-16 shrink-0">{{ t.issue_key }}</span>
           <TypeTag :value="t.task_type" />
           <span class="flex-1 truncate text-[13px]">{{ t.subject }}</span>
+          <span v-if="t.project" class="proj w-36" :title="t.project">
+            <Folder class="w-3 h-3 shrink-0" /><span class="truncate">{{ projectName(t.project) }}</span>
+          </span>
           <PriorityDot :value="t.priority" />
-          <div class="flex -space-x-1.5 w-16 justify-end">
-            <Avatar v-for="a in t.assignees" :key="a" :name="a" :size="20" />
+          <div class="flex w-16 justify-end">
+            <AssigneePicker :task-id="t.name" :assignees="t.assignees || []" :users="people" :size="20"
+              @update="t.assignees = $event" />
           </div>
         </div>
       </div>
@@ -118,7 +124,7 @@ import { useRoute } from 'vue-router'
 import { call } from 'frappe-ui'
 import { io } from 'socket.io-client'
 import TaskDrawer from '@/components/TaskDrawer.vue'
-import Avatar from '@/ui/Avatar.vue'
+import AssigneePicker from '@/ui/AssigneePicker.vue'
 import TypeTag from '@/ui/TypeTag.vue'
 import PriorityDot from '@/ui/PriorityDot.vue'
 import Skeleton from '@/ui/Skeleton.vue'
@@ -129,12 +135,15 @@ import List from '~icons/lucide/list'
 import Search from '~icons/lucide/search'
 import Plus from '~icons/lucide/plus'
 import X from '~icons/lucide/x'
+import Folder from '~icons/lucide/folder'
 
 const route = useRoute()
 const loading = ref(true)
 const view = ref('board')
 const board = ref({ columns: [], total: 0 })
 const projects = ref([])
+const people = ref([])
+const projectName = (name) => projects.value.find((p) => p.name === name)?.project_name || name
 const issueTypes = ref([])
 const project = ref(route.query.project || null)
 const dragTask = ref(null)
@@ -179,6 +188,10 @@ async function load() {
   ])
   board.value = b; projects.value = ps; issueTypes.value = its
   loading.value = false
+  // who the current user may assign to; loaded once, after the board is on screen
+  if (!people.value.length) {
+    people.value = await call('pulse.api.spa.get_assignable_users').catch(() => [])
+  }
 }
 
 async function onDrop(colName) {
@@ -264,6 +277,7 @@ onUnmounted(() => { try { socket && socket.disconnect() } catch (e) {} clearTime
 <style scoped>
 .ctl { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 12px; border-radius: 9px; padding: 7px 10px; outline: none; }
 .ctl:focus { border-color: var(--accent); }
+.proj { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 140px; font-size: 11px; color: var(--muted); }
 .seg, .seg-on { padding: 6px 10px; display: grid; place-items: center; }
 .seg { color: var(--muted); background: var(--surface); }
 .seg-on { color: #fff; background: var(--accent); }

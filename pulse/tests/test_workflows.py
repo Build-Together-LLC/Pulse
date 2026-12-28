@@ -23,6 +23,10 @@ class TestPulseWorkflows(IntegrationTestCase):
         }))["name"]
 
     def tearDown(self):
+        # time logged by tests lands in the real weekly timesheets: take it out with the tasks
+        tasks = frappe.get_all("Task", filters={"project": self.project}, pluck="name")
+        if tasks:
+            frappe.db.delete("Pulse Timesheet Entry", {"task": ["in", tasks]})
         for t in frappe.get_all("Task", filters={"project": self.project}, pluck="name"):
             frappe.db.set_value("Task", t, "pulse_recurring", None)
             frappe.db.set_value("Task", t, "parent_task", None)
@@ -75,6 +79,61 @@ class TestPulseWorkflows(IntegrationTestCase):
         self.assertGreaterEqual(timeapi.get_task_time(t["name"]), 1.5)
         spa.delete_task(t["name"])
         self.assertFalse(frappe.db.exists("Task", t["name"]))
+
+    # --- Time tracked is entered by hand and stored on the task, not in a timesheet ---
+    def test_set_task_time_stores_hours_on_task(self):
+        from pulse.api import spa
+        from pulse.api import time as timeapi
+        t = spa.create_task(project=self.project, subject="manual time", state="To Do")["name"]
+
+        self.assertEqual(timeapi.set_task_time(t, 4)["time_tracked"], 4.0)
+        self.assertEqual(timeapi.set_task_time(t, "2.256")["time_tracked"], 2.26)
+        self.assertEqual(frappe.db.get_value("Task", t, "pulse_time_tracked"), 2.26)
+        self.assertEqual(spa.get_task(t)["time_tracked"], 2.26)
+        self.assertEqual(timeapi.get_task_time_detail(t), [])  # no timesheet entry made
+        with self.assertRaises(frappe.ValidationError):
+            timeapi.set_task_time(t, -1)
+        with self.assertRaises(frappe.ValidationError):
+            timeapi.set_task_time(t, "abc")
+
+    # --- a deleted task's timesheet row must not block logging time that week ---
+    def test_log_time_ignores_rows_of_deleted_tasks(self):
+        from pulse.api import spa
+        from pulse.api import time as timeapi
+        t = spa.create_task(project=self.project, subject="synced time", state="To Do")["name"]
+        timeapi.log_time(t, 1.5, note="synced")
+        stale = timeapi.get_task_time_detail(t)[0].name
+        frappe.db.set_value("Pulse Timesheet Entry", stale, "task", "TASK-PYTEST-DELETED")
+        try:
+            self.assertEqual(timeapi.log_time(t, 2, note="synced")["total_hours"], 2.0)
+        finally:
+            frappe.db.delete("Pulse Timesheet Entry", {"name": stale})
+
+    # --- the board's assignee picker sets a single assignee ---
+    def test_set_assignee_replaces_and_clears(self):
+        from pulse.api import spa
+        frappe.flags.mute_emails = True
+        people = []
+        for n in ("one", "two"):
+            email = f"assignee.{n}.regression@example.com"
+            if not frappe.db.exists("User", email):
+                frappe.get_doc({"doctype": "User", "email": email, "first_name": n.title(),
+                                "send_welcome_email": 0,
+                                "roles": [{"role": "Pulse Junior Developer"}]}).insert(ignore_permissions=True)
+            people.append(email)
+        try:
+            t = spa.create_task(project=self.project, subject="picker", state="To Do")["name"]
+            self.assertEqual(spa.set_assignee(t, people[0])["assignees"], [people[0]])
+            self.assertEqual(spa.set_assignee(t, people[1])["assignees"], [people[1]])
+            self.assertEqual(spa.set_assignee(t, people[1])["assignees"], [people[1]])  # same person: unchanged
+            self.assertEqual(spa.set_assignee(t, "")["assignees"], [])
+        finally:
+            frappe.flags.mute_emails = False
+            # don't leave test people behind: they'd show up in every assignee picker
+            for t_name in frappe.get_all("Task", filters={"project": self.project}, pluck="name"):
+                frappe.db.delete("ToDo", {"reference_type": "Task", "reference_name": t_name})
+            for email in people:
+                frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 
     # --- regression: issue keys never collide, even after deletions ---
     def test_issue_keys_unique_after_deletion(self):
