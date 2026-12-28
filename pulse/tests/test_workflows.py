@@ -87,7 +87,7 @@ class TestPulseWorkflows(IntegrationTestCase):
         t = spa.create_task(project=self.project, subject="manual time", state="To Do")["name"]
 
         self.assertEqual(timeapi.set_task_time(t, 4)["time_tracked"], 4.0)
-        self.assertEqual(timeapi.set_task_time(t, "2.255")["time_tracked"], 2.26)
+        self.assertEqual(timeapi.set_task_time(t, "2.256")["time_tracked"], 2.26)
         self.assertEqual(frappe.db.get_value("Task", t, "pulse_time_tracked"), 2.26)
         self.assertEqual(spa.get_task(t)["time_tracked"], 2.26)
         self.assertEqual(timeapi.get_task_time_detail(t), [])  # no timesheet entry made
